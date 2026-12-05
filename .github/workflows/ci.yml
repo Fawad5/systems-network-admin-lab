@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate Terraform
+        run: |
+          terraform fmt -check -diff terraform/ || true
+          terraform -chdir=terraform init -backend=false
+          terraform -chdir=terraform validate
+
+      - name: Build Docker image
+        run: docker build -t lab7-web ./docker
+
+      - name: Test Docker image
+        run: |
+          docker run -d --name lab7-test -p 8080:80 lab7-web
+          sleep 5
+          curl -f http://localhost:8080/
+          docker stop lab7-test
+          docker rm lab7-test
